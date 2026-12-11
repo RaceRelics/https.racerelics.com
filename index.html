@@ -351,11 +351,11 @@
         </div>
 
         <div class="instapay-box">
-          Send the <strong id="depNote">0 EGP</strong> deposit to <strong id="instapayHandle">marwan.elgezy@instapay</strong>:
+          Click the link to send money to <strong id="instapayHandle">marwan.elgezy@instapay</strong> (<strong id="depNote">0 EGP</strong> deposit):
           <a id="instapayLink" class="instapay-pay-btn" href="https://ipn.eg/S/marwan.elgezy/instapay/7bATyz" target="_blank" rel="noopener">
-            Click here to send money via InstaPay &rarr;
+            https://ipn.eg/S/marwan.elgezy/instapay/7bATyz &rarr;
           </a>
-          <span class="instapay-powered">Powered by InstaPay &bull; Then enter your reference below</span>
+          <span class="instapay-powered">Powered by InstaPay</span>
         </div>
 
         <form id="formWrap">
@@ -493,6 +493,7 @@
       $('igLink').href = 'https://instagram.com/' + CONFIG.INSTAGRAM.replace(/^@/, '');
       $('instapayHandle').textContent = CONFIG.INSTAPAY;
       $('instapayLink').href = CONFIG.INSTAPAY_LINK;
+      $('instapayLink').innerHTML = `${CONFIG.INSTAPAY_LINK} &rarr;`;
       $('depPct').textContent = Math.max(0, toNum(CONFIG.DEPOSIT_PERCENT, 50));
     }
 
@@ -789,6 +790,7 @@
         renderCart();
         $('formWrap').hidden = true;
         st.textContent = `Order${orderLabel} placed! A confirmation email is on its way to ${payload.email}.`;
+        syncFromSheet();
       } catch (err) {
         st.textContent = 'Could not place the order. Check your connection and try again.';
       } finally {
@@ -796,26 +798,33 @@
       }
     });
 
+    async function syncFromSheet() {
+      if (!CONFIG.SCRIPT_URL || CONFIG.SCRIPT_URL.startsWith('PASTE')) return;
+      try {
+        const res = await fetch(`${CONFIG.SCRIPT_URL}?t=${Date.now()}`);
+        const d = await res.json();
+        if (Array.isArray(d.products) && d.products.length) {
+          PRODUCTS = d.products;
+          renderProducts();
+        }
+        if (d.site) {
+          applySite(d.site);
+          renderCart();
+        }
+      } catch (_) {}
+    }
+
     renderProducts();
     renderCart();
     applySite({});
     fillUser();
+    syncFromSheet();
 
-    if (!CONFIG.SCRIPT_URL.startsWith('PASTE')) {
-      fetch(CONFIG.SCRIPT_URL)
-        .then(r => r.json())
-        .then(d => {
-          if (Array.isArray(d.products) && d.products.length) {
-            PRODUCTS = d.products;
-            renderProducts();
-          }
-          if (d.site) {
-            applySite(d.site);
-            renderCart();
-          }
-        })
-        .catch(() => {});
-    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        syncFromSheet();
+      }
+    });
   </script>
 </body>
 </html>
